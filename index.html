@@ -388,8 +388,8 @@
         <button id="ics-btn" class="btn" type="button" data-t="btn_kalender"></button>
       </div>
       <div class="cal-choice" id="cal-choice">
-        <a class="btn" id="cal-apple" href="#">Apple · Outlook</a>
-        <a class="btn" id="cal-google" href="#" target="_blank" rel="noopener">Google</a>
+        <a class="btn" id="cal-apple" href="#">Apple · Samsung · Outlook</a>
+        <a class="btn" id="cal-google" href="#" target="_blank" rel="noopener">Google Kalender</a>
       </div>
     </div></div>
   </section>
@@ -923,7 +923,26 @@ function calendarLinks(){
       'BEGIN:VALARM','TRIGGER:-P7D','ACTION:DISPLAY','DESCRIPTION:' + esc(title),'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
     ics = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(txt);
   }
-  return { google, ics };
+  // Android: öffnet die eingestellte Kalender-App (Samsung, Huawei, Xiaomi, Google …)
+  // mit fertig ausgefülltem Termin. Klappt das nicht, öffnet sich Google Kalender im Browser.
+  const enc = encodeURIComponent;
+  const android = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event'
+    + ';S.title=' + enc(title) + ';S.eventLocation=' + enc(place) + ';S.description=' + enc('Save the Date ♥')
+    + ';l.beginTime=' + berlinTime(C.start) + ';l.endTime=' + berlinTime(C.ende)
+    + ';S.browser_fallback_url=' + enc(google) + ';end';
+  return { google, ics, android };
+}
+/** Uhrzeit aus inhalt.js als deutsche Zeit lesen (richtig auch für Gäste im Ausland). */
+function berlinTime(str){
+  const [d, t] = str.split('T'), [Y, M, D] = d.split('-').map(Number), [h, m] = t.split(':').map(Number);
+  const guess = Date.UTC(Y, M - 1, D, h, m);
+  try {
+    const off = new Intl.DateTimeFormat('en-US', { timeZone:'Europe/Berlin', timeZoneName:'shortOffset' })
+      .formatToParts(new Date(guess)).find(p => p.type === 'timeZoneName').value;   // z. B. "GMT+2"
+    const mm = off.match(/GMT([+-]\d+)(?::(\d+))?/);
+    const mins = mm ? (+mm[1]) * 60 + (mm[2] ? Math.sign(+mm[1]) * +mm[2] : 0) : 60;
+    return guess - mins * 60000;
+  } catch (e) { return guess - 2 * 3600000; }
 }
 function setupCalendarButtons(){
   const L = calendarLinks();
@@ -933,8 +952,12 @@ function setupCalendarButtons(){
     const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const android = /Android/i.test(ua), mac = /Macintosh/.test(ua) && !iOS;
     if (iOS || mac) { window.location.href = L.ics; return; }
-    if (android) { $('#cal-google').click(); return; }
-    $('#cal-choice').classList.toggle('open');   // Computer: Auswahl zeigen
+    if (android) {
+      window.location.href = L.android;              // Kalender-App des Handys öffnen
+      $('#cal-choice').classList.add('open');        // zusätzlich die Auswahl als Notlösung
+      return;
+    }
+    $('#cal-choice').classList.toggle('open');       // Computer: Auswahl zeigen
   });
 }
 setupCalendarButtons();
