@@ -220,7 +220,7 @@
   .thanks p{margin:4px 0}
   .thanks .summary{font-family:var(--sans);font-size:13px;letter-spacing:.06em;color:var(--soft);margin:16px 0 26px}
 
-  footer.page .body{padding:30px 22px calc(90px + env(safe-area-inset-bottom))}
+  footer.page .body{padding:30px 22px calc(150px + env(safe-area-inset-bottom))}
   footer .names{font-family:var(--display);font-size:clamp(28px,7.5vw,46px)}
   footer p{color:var(--soft);margin:18px 0 0}
 
@@ -560,7 +560,7 @@ function setLang(l, remember){
   const act = $('.fabric.active'); $('#fabric-name').textContent = act ? loc(C.dresscode.farben[+act.dataset.i]) : t('farbe_tippen');
   if (state.guest) {
     $('#greeting').textContent = greetingText();
-    $('#logout').textContent = t('nicht_du').replace('{name}', state.guest.name.split(' ')[0]);
+    $('#logout').textContent = t('nicht_du').replace('{name}', state.guest.name.split(/[\s,]+/)[0]);
     refreshFormLabels();
     if (!$('#thanks').classList.contains('hidden')) showThanks();
   }
@@ -1005,10 +1005,12 @@ function updateScroll(){
   }
 
   // Unten verschwommen → in der Mitte klar → oben wieder verschwommen
+  // (kurz vor dem Seitenende wird alles klar, weil man dort nicht weiter scrollen kann)
+  const endFade = clamp((docH - y) / (vh * .45), 0, 1);
   if (!REDUCED) for (const el of blurEls) {
     const r = el.getBoundingClientRect();
     if (r.bottom < -100 || r.top > vh + 100) continue;
-    const enter = clamp((r.top - vh * .72) / (vh * .3), 0, 1);
+    const enter = clamp((r.top - vh * .72) / (vh * .3), 0, 1) * endFade;
     const leave = clamp((vh * .2 - r.bottom) / (vh * .3), 0, 1);
     const d = Math.max(enter, leave);
     el.style.filter = d > .01 ? `blur(${(d * 12).toFixed(1)}px)` : 'none';
