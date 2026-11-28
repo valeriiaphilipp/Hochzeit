@@ -12,7 +12,7 @@ window.HOCHZEIT = {
 
   // Web-App-URL aus Google Apps Script (endet auf /exec).
   // Leer lassen = Demo-Modus zum Ausprobieren.
-  apiUrl: '',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbxM2ATMuWxnpBbMLlcpwrJ_hxluMMSOxO-Li7BowOuq5nIxWVRlJyePsUgWJmcXb6pwMw/exec',
 
   paar: 'Valeriia & Philipp',
   initialen: 'V & P',
