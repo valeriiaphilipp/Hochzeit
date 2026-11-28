@@ -952,11 +952,7 @@ function setupCalendarButtons(){
     const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const android = /Android/i.test(ua), mac = /Macintosh/.test(ua) && !iOS;
     if (iOS || mac) { window.location.href = L.ics; return; }
-    if (android) {
-      window.location.href = L.android;              // Kalender-App des Handys öffnen
-      $('#cal-choice').classList.add('open');        // zusätzlich die Auswahl als Notlösung
-      return;
-    }
+    if (android) { window.location.href = L.ics; return; }   // Android: Kalenderdatei öffnen
     $('#cal-choice').classList.toggle('open');       // Computer: Auswahl zeigen
   });
 }
