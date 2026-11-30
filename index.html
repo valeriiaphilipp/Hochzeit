@@ -166,31 +166,6 @@
   .dots button{all:unset;width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55);cursor:pointer}
   .dots button[aria-current=true]{background:#fff}
 
-  /* Orte */
-  .venues{display:grid;gap:26px;max-width:560px;margin:0 auto 10px;counter-reset:v}
-  .venue{position:relative;background:rgba(255,255,255,.6);border:1px solid var(--line);border-radius:24px;padding:42px 24px 30px;box-shadow:0 24px 50px -34px rgba(90,60,45,.4)}
-  .venue + .venue::before{content:"";position:absolute;left:50%;top:-27px;width:1px;height:26px;background:var(--line-strong)}
-  .venue-num{position:absolute;left:50%;top:-17px;transform:translateX(-50%);width:34px;height:34px;border-radius:50%;background:var(--pbg);border:1px solid var(--line-strong);display:grid;place-items:center;font-family:var(--display);font-size:16px;color:var(--accent)}
-  .venue-title{font-size:28px;margin-bottom:12px}
-  .venue-text{font-style:italic;color:var(--ink);opacity:.85;font-size:17.5px;line-height:1.65;margin:0 auto 20px;max-width:440px}
-  .venue-place{margin-bottom:20px}
-  .venue-place b{display:block;font-family:var(--display);font-weight:400;font-size:21px}
-  .venue-place span{display:block;font-family:var(--sans);font-size:12.5px;letter-spacing:.08em;color:var(--soft);margin-top:4px}
-  @media (min-width:900px){.venues{grid-template-columns:1fr 1fr;max-width:900px;gap:30px}.venue + .venue::before{display:none}}
-  /* Hinweis-Kasten */
-  .note{max-width:520px;margin:22px auto 0;background:rgba(255,255,255,.6);border-left:3px solid var(--accent);border-radius:14px;padding:16px 20px;font-style:italic;text-align:left;font-size:17px;line-height:1.6}
-  /* Ansprechpartner */
-  .contacts{display:grid;gap:10px;margin-top:14px}
-  .contact{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:rgba(255,255,255,.6);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-  .contact-name{font-family:var(--display);font-size:18px;color:var(--ink);flex:1 1 100%}
-  .contact-tel{font-family:var(--sans);font-size:13px;color:var(--soft);flex:1 1 100%;margin-top:-4px}
-  .chip{font-family:var(--sans);font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:var(--ink);border:1px solid var(--line-strong);border-radius:999px;padding:7px 12px}
-  .chip:hover{background:var(--ink);color:var(--c-ivory)}
-  /* Letztes Wort */
-  .wort{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.6;max-width:560px}
-  .wort-sign{font-family:var(--sans);font-size:12px;font-weight:500;letter-spacing:.28em;text-transform:uppercase;color:var(--soft);margin-top:26px}
-  .wort-sign i{color:var(--soft);font-style:normal;padding:0 .3em}
-
   /* Geschichte */
   .arch{position:relative;max-width:540px;margin:0 auto;padding:clamp(110px,34vw,190px) clamp(28px,8vw,56px) 46px;border:1px solid var(--line-strong);border-radius:999px 999px 22px 22px;background:rgba(255,255,255,.5);overflow:hidden}
   .arch .orn{position:absolute;left:0;right:0;top:clamp(56px,17vw,100px);margin:0}
@@ -300,7 +275,6 @@
     .gate form{gap:12px} .gate-inner{min-height:0;padding-top:8px}
     .head{padding-top:70px}
   }
-  .test-badge{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;background:#c0392b;color:#fff;font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.15em;padding:6px 10px;border-radius:8px;pointer-events:none;opacity:.9}
   #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
   .demo-banner{position:fixed;bottom:0;left:0;right:0;z-index:45;background:#e9dccb;color:#6b5848;text-align:center;font-family:var(--sans);font-size:12px;padding:7px 12px calc(7px + env(safe-area-inset-bottom))}
 
@@ -424,8 +398,10 @@
     <div class="head"><h2 data-t="location_titel"></h2></div>
     <div class="body"><div class="inner">
       <div class="orn" data-fly="up"><em></em></div>
-      <div class="venues" id="venues"></div>
+      <div class="loc-name" id="loc-name" data-fly="l"></div>
+      <div class="loc-addr" id="loc-addr" data-fly="r"></div>
       <div class="frame" id="frame"><div class="slider" id="slider"><div class="slides" id="slides"></div><div class="dots" id="dots"></div></div></div>
+      <a class="btn" id="route-btn" target="_blank" rel="noopener" data-t="btn_route" data-fly="up"></a>
     </div></div>
   </section>
 
@@ -453,7 +429,6 @@
     <div class="body"><div class="inner">
       <div class="orn" data-fly="up"><em></em></div>
       <p class="prose" id="dress-text" data-fly="up"></p>
-      <p class="note" id="dress-note" data-fly="up"></p>
       <div class="fabrics" id="fabrics"></div>
       <div class="fabric-name" id="fabric-name"></div>
     </div></div>
@@ -518,15 +493,6 @@
     </div></div>
   </section>
 
-  <section class="page" id="wort" data-tone="ivory" data-trans="kuppel">
-    <div class="head"><h2 data-t="wort_titel"></h2></div>
-    <div class="body"><div class="inner">
-      <div class="orn" data-fly="up"><em></em></div>
-      <p class="prose wort" data-t="wort_text" data-fly="up"></p>
-      <div class="wort-sign" data-names data-fly="up"></div>
-    </div></div>
-  </section>
-
   <footer class="page" data-tone="sand" data-trans="kreis">
     <div class="head"><h2 data-t="fuss"></h2></div>
     <div class="body"><div class="inner">
@@ -539,15 +505,12 @@
 
 <canvas id="fireflies" class="fireflies"></canvas>
 <canvas id="confetti" class="hidden"></canvas>
-<div id="demo-banner" class="demo-banner hidden">Demo-Modus – Antworten werden nicht gespeichert (apiUrl in verbindung.js ist leer)</div>
+<div id="demo-banner" class="demo-banner hidden">Demo-Modus – Antworten werden nicht gespeichert (apiUrl in inhalt.js ist leer)</div>
 
-<script src="verbindung.js"></script>
 <script src="inhalt.js"></script>
 <script>
 (function(){
 const C = window.HOCHZEIT;
-const V = window.VERBINDUNG || {};
-if (C) C.apiUrl = V.apiUrl || C.apiUrl || '';
 if (!C) { document.body.innerHTML = '<p style="padding:40px;color:#fff">Die Datei inhalt.js fehlt oder enthält einen Fehler (z. B. ein fehlendes Komma oder Anführungszeichen).</p>'; return; }
 
 const TX = C.texte, LANGS = ['de','ru','uk'], LANG_LABEL = { de:'DE', ru:'RU', uk:'UA' };
@@ -594,8 +557,6 @@ function setLang(l, remember){
   $$('[data-langs] button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l));
   renderStory(); renderTimeline(); renderFaq(); buildCalendar();
   $('#dress-text').textContent = loc((C.dresscode || {}).text);
-  const dn = loc((C.dresscode || {}).hinweis); $('#dress-note').textContent = dn; $('#dress-note').classList.toggle('hidden', !dn);
-  renderVenues();
   const act = $('.fabric.active'); $('#fabric-name').textContent = act ? loc(C.dresscode.farben[+act.dataset.i]) : t('farbe_tippen');
   if (state.guest) {
     $('#greeting').textContent = greetingText();
@@ -673,6 +634,9 @@ function setupStatic(){
     if (!src) return el.parentNode.remove();
     const im = new Image(); im.onload = () => el.style.backgroundImage = `url("${src}")`; im.onerror = () => el.parentNode.remove(); im.src = src;
   });
+  $('#loc-name').textContent = C.ort.name;
+  $('#loc-addr').textContent = C.ort.adresse;
+  $('#route-btn').href = C.ort.karte;
   if (C.hotelLink) $('#hotel-btn').href = C.hotelLink; else $('#hotel-btn').classList.add('hidden');
 
   $$('[data-langs]').forEach(box => LANGS.forEach(l => {
@@ -693,7 +657,7 @@ function buildSlider(){
   if (!list.length) return $('#frame').classList.add('hidden');
   let pending = list.length;
   list.forEach(src => {
-    const im = new Image(); im.alt = ((C.orte && C.orte[1]) || C.ort || {}).name || ''; im.decoding = 'async';
+    const im = new Image(); im.alt = C.ort.name; im.decoding = 'async';
     im.onload = done; im.onerror = () => { im.remove(); done(); };
     im.src = src; slides.append(im);
   });
@@ -759,40 +723,6 @@ function renderTimeline(){
     li.append(tm, sp); ol.append(li);
   });
 }
-// Ansprechpartner: Name + Anrufen + WhatsApp
-function contactList(list){
-  const box = document.createElement('div'); box.className = 'contacts';
-  list.forEach(k => {
-    const row = document.createElement('div'); row.className = 'contact';
-    const n = document.createElement('span'); n.className = 'contact-name'; n.textContent = k.name;
-    const digits = String(k.telefon || '').replace(/[^\d+]/g, '');
-    const call = document.createElement('a'); call.className = 'chip'; call.href = 'tel:' + digits; call.textContent = t('anrufen');
-    const wa = document.createElement('a'); wa.className = 'chip'; wa.href = 'https://wa.me/' + digits.replace(/^\+/, ''); wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'WhatsApp';
-    const tel = document.createElement('span'); tel.className = 'contact-tel'; tel.textContent = k.telefon || '';
-    row.append(n, tel, call, wa); box.append(row);
-  });
-  return box;
-}
-
-// Orte: Trauung und Feier
-function renderVenues(){
-  const box = $('#venues'); if (!box) return;
-  box.innerHTML = '';
-  (C.orte || (C.ort ? [C.ort] : [])).forEach((o, i) => {
-    const v = document.createElement('div'); v.className = 'venue'; v.dataset.fly = i % 2 ? 'r' : 'l';
-    const num = document.createElement('div'); num.className = 'venue-num'; num.textContent = String(i + 1);
-    const h = document.createElement('h3'); h.className = 'venue-title'; h.textContent = loc(o.titel) || o.name;
-    const p = document.createElement('p'); p.className = 'venue-text'; p.textContent = loc(o.text);
-    const pl = document.createElement('div'); pl.className = 'venue-place';
-    const b = document.createElement('b'); b.textContent = o.name;
-    const ad = document.createElement('span'); ad.textContent = o.adresse;
-    pl.append(b, ad);
-    const btn = document.createElement('a'); btn.className = 'btn'; btn.href = o.karte; btn.target = '_blank'; btn.rel = 'noopener'; btn.textContent = t('btn_route');
-    v.append(num, h); if (p.textContent) v.append(p); v.append(pl, btn);
-    box.append(v);
-  });
-}
-
 function renderFaq(){
   const box = $('#faq'), open = $$('#faq details').map(d => d.open);
   box.innerHTML = '';
@@ -801,7 +731,6 @@ function renderFaq(){
     if (open[i]) d.open = true;
     const s = document.createElement('summary'); s.textContent = loc(f.frage);
     const a = document.createElement('div'); a.className = 'answer'; a.textContent = loc(f.antwort);
-    if ((f.kontakte || []).length) a.append(contactList(f.kontakte));
     d.append(s, a); box.append(d);
   });
 }
@@ -981,7 +910,7 @@ function calendarLinks(){
   const st = new Date(C.start), en = new Date(C.ende), pad = v => String(v).padStart(2, '0');
   const local = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
   const utc = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const O = (C.orte && C.orte[0]) || C.ort, title = C.paar + ' 💍', place = O.name + ', ' + O.adresse;
+  const title = C.paar + ' 💍', place = C.ort.name + ', ' + C.ort.adresse;
   const google = 'https://calendar.google.com/calendar/render?action=TEMPLATE'
     + '&text=' + encodeURIComponent(title) + '&dates=' + local(st) + '/' + local(en) + '&ctz=Europe/Berlin'
     + '&location=' + encodeURIComponent(place) + '&details=' + encodeURIComponent('Save the Date ♥');
@@ -1173,7 +1102,6 @@ setupStatic();
 setLang(initialLang(), false);
 fireflies($('#gate-flies'), 9);
 if (!C.apiUrl) { $('#demo-hint').classList.remove('hidden'); $('#demo-banner').classList.remove('hidden'); }
-if (V.umgebung === 'test') { const b = document.createElement('div'); b.className = 'test-badge'; b.textContent = 'TESTVERSION'; document.body.append(b); }
 const saved = read(K_NAME);
 if (saved) { $('#guest-name').value = saved; login(saved, true); }
 })();

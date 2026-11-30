@@ -10,8 +10,9 @@
 
 window.HOCHZEIT = {
 
-  // Die Verbindung zur Google-Tabelle steht jetzt in der Datei verbindung.js
-  // (so können Test- und Live-Version dieselbe inhalt.js benutzen).
+  // Web-App-URL aus Google Apps Script (endet auf /exec).
+  // Leer lassen = Demo-Modus zum Ausprobieren.
+  apiUrl: 'https://script.google.com/macros/s/AKfycbxM2ATMuWxnpBbMLlcpwrJ_hxluMMSOxO-Li7BowOuq5nIxWVRlJyePsUgWJmcXb6pwMw/exec',
 
   paar: 'Valeriia & Philipp',
   initialen: 'V & P',
@@ -24,32 +25,11 @@ window.HOCHZEIT = {
   // muss auch diese Datei angepasst werden – oder ihr lasst es leer (''), dann wird sie automatisch erzeugt.
   kalenderDatei: 'hochzeit.ics',
 
-  /* ---------------- Orte (in dieser Reihenfolge) ----------------
-     Der erste Ort wird auch im Kalendereintrag verwendet. */
-  orte: [
-    {
-      titel: { de: 'Unsere Trauung', ru: 'Наше бракосочетание', uk: 'Наше одруження' },
-      text: {
-        de: 'Zuerst möchten wir vor Jehova unseren Ehebund schließen. Denn eine Ehe, in der er der Dritte im Bund ist, hält auch in schweren Zeiten fest zusammen (Prediger 4:12).',
-        ru: 'Сначала мы хотим заключить брачный союз перед Иеговой. Ведь брак, в котором он третий, остаётся крепким даже в трудные времена (Екклезиаст 4:12).',
-        uk: 'Спочатку ми хочемо укласти шлюбний союз перед Єговою. Адже шлюб, у якому він третій, залишається міцним навіть у важкі часи (Екклезіаста 4:12).',
-      },
-      name: 'Königreichssaal Jehovas Zeugen',
-      adresse: 'Ulmer Str. 148, 73431 Aalen',
-      karte: 'https://www.google.com/maps/search/?api=1&query=K%C3%B6nigreichssaal+Jehovas+Zeugen+Ulmer+Str.+148+73431+Aalen',
-    },
-    {
-      titel: { de: 'Unsere Feier', ru: 'Наш праздник', uk: 'Наше свято' },
-      text: {
-        de: 'Danach möchten wir mit euch feiern – so wie auch Jesus mit seinen Jüngern zu einer Hochzeit eingeladen war und sich mit den Gästen freute (Johannes 2:1, 2).',
-        ru: 'А затем мы хотим отпраздновать это вместе с вами — ведь и Иисус со своими учениками был приглашён на свадьбу и радовался вместе с гостями (Иоанна 2:1, 2).',
-        uk: 'А потім ми хочемо відсвяткувати це разом з вами — адже й Ісус зі своїми учнями був запрошений на весілля і радів разом із гостями (Івана 2:1, 2).',
-      },
-      name: 'MILO Eventlocation',
-      adresse: 'Hölzlestraße 17, 73630 Remshalden',
-      karte: 'https://www.google.com/maps/search/?api=1&query=MILO+Eventlocation+H%C3%B6lzlestra%C3%9Fe+17+73630+Remshalden',
-    },
-  ],
+  ort: {
+    name: 'MILO Eventlocation',
+    adresse: 'Hölzlestraße 17, 73630 Remshalden',
+    karte: 'https://www.google.com/maps/search/?api=1&query=MILO+Eventlocation+H%C3%B6lzlestra%C3%9Fe+17+73630+Remshalden',
+  },
 
   // Bilder: Dateien mit genau diesen Namen mit hochladen.
   // Fehlt ein Bild, wird es einfach weggelassen.
@@ -73,12 +53,6 @@ window.HOCHZEIT = {
       de: 'Bitte kleidet euch elegant und dezent – keine Sportkleidung und nichts zu Freizügiges. Wir würden uns sehr freuen, wenn ihr Outfits in den Farben unserer Hochzeit wählt:',
       ru: 'Пожалуйста, оденьтесь элегантно и сдержанно — не в спортивную и не в слишком открытую одежду. Мы будем очень благодарны, если вы выберете наряды в цветах нашей свадьбы:',
       uk: 'Будь ласка, одягніться елегантно і стримано — не в спортивний і не в надто відвертий одяг. Ми будемо дуже вдячні, якщо ви оберете наряди в кольорах нашого весілля:',
-    },
-    // Hinweis-Kasten unter dem Text
-    hinweis: {
-      de: 'Um Jehova auch mit unserem Äußeren Ehre zu machen, möchten wir uns festlich und zugleich bescheiden und würdig kleiden (1. Timotheus 2:9, 10).',
-      ru: 'Чтобы и своим внешним видом приносить славу Иегове, мы хотим одеться празднично, но при этом скромно и достойно (1 Тимофею 2:9, 10).',
-      uk: 'Щоб і своїм зовнішнім виглядом прославляти Єгову, ми хочемо вбратися святково, але водночас скромно й гідно (1 Тимофія 2:9, 10).',
     },
     farben: [
       { farbe: '#999981', de: 'Salbei',       ru: 'Шалфейный',         uk: 'Шавлієвий' },
@@ -124,33 +98,6 @@ window.HOCHZEIT = {
         uk: 'Ваша присутність — це справді найкращий подарунок, про який ми могли б лише мріяти. Але якщо ви хочете зробити невеликий подарунок, можете підтримати нас на початку нашого сімейного життя — ваш внесок у наше майбутнє буде для нас дуже приємним.',
       },
     },
-    {
-      frage: { de: 'Dürfen wir etwas zum Essen beitragen?', ru: 'Можно ли что-то принести к столу?', uk: 'Чи можна щось принести до столу?' },
-      antwort: {
-        de: 'Sehr gerne! Für Hauptspeisen und Beilagen ist gesorgt. Wir freuen uns aber über jeden, der einen frischen Salat, einen Kuchen oder ein leckeres Dessert mitbringen möchte. Bitte sprecht euch dafür kurz mit einer dieser Personen ab:',
-        ru: 'С удовольствием! Основные блюда и гарниры мы берём на себя. Но будем рады каждому, кто захочет принести свежий салат, пирог или вкусный десерт. Пожалуйста, согласуйте это с одним из этих людей:',
-        uk: 'Із задоволенням! Основні страви й гарніри ми беремо на себе. Але будемо раді кожному, хто захоче принести свіжий салат, пиріг чи смачний десерт. Будь ласка, домовтеся про це з однією з цих людей:',
-      },
-      // ✏️ Ansprechpartner fürs Essen (Telefon mit Ländervorwahl, z. B. +49 170 1234567)
-      kontakte: [
-        { name: 'Ansprechpartner/in 1', telefon: '+49 170 0000001' },
-        { name: 'Ansprechpartner/in 2', telefon: '+49 170 0000002' },
-      ],
-    },
-    {
-      frage: { de: 'Ihr habt eine Idee fürs Programm?', ru: 'У вас есть идея для программы?', uk: 'Маєте ідею для програми?' },
-      antwort: {
-        // ✏️ Wachtturm-Stelle und Datum unten noch eintragen
-        de: 'Wir freuen uns sehr über eure Ideen und Beiträge! Jeder kann mit seinem Beitrag zu einer fröhlichen Stimmung beitragen – ganz im Sinne unseres glücklichen Gottes (1. Timotheus 1:11; w__ __ S. __). Bitte meldet eure Programmideen bis spätestens 15. März 2027 bei einem unserer Festleiter an:',
-        ru: 'Мы будем очень рады вашим идеям и выступлениям! Каждый может своим участием создать радостное настроение — как и подобает служителям счастливого Бога (1 Тимофею 1:11; w__ __ стр. __). Пожалуйста, сообщите о своих идеях до 15 марта 2027 года одному из наших распорядителей:',
-        uk: 'Ми дуже раді вашим ідеям і виступам! Кожен може своєю участю створити радісний настрій — як і личить служителям щасливого Бога (1 Тимофія 1:11; w__ __ с. __). Будь ласка, повідомте про свої ідеї до 15 березня 2027 року одному з наших розпорядників:',
-      },
-      // ✏️ Festleiter
-      kontakte: [
-        { name: 'Festleiter 1', telefon: '+49 170 0000003' },
-        { name: 'Festleiter 2', telefon: '+49 170 0000004' },
-      ],
-    },
   ],
 
   /* ---------------- Alle übrigen Texte ----------------
@@ -158,15 +105,12 @@ window.HOCHZEIT = {
   texte: {
 
     de: {
-      anrufen: 'Anrufen',
-      wort_titel: 'Ein letztes Wort',
-      wort_text: 'In Kolosser 3:14 lesen wir, dass die Liebe ein vollkommenes Band der Einheit ist. Dieses Band möchten wir an unserem Tag mit allen teilen, die uns lieb sind – mit unserer Familie und unseren Freunden. Danke, dass ihr Teil unseres Lebens seid. Bis ganz bald!',
       kalender_titel: 'Unser Tag', uhr: ' Uhr', weiter: 'Scrollen',
       save_the_date: 'Save the Date',
       dresscode_titel: 'Dresscode', nav_dresscode: 'Dresscode', menue: 'Menü',
       farbe_tippen: 'Tippe auf einen Stoff',
       datum: 'Freitag, 21. Mai 2027',
-      ort_kurz: 'Aalen · Remshalden',
+      ort_kurz: 'MILO Eventlocation · Remshalden',
       gate_willkommen: 'Herzlich willkommen',
       gate_titel: 'Wir heiraten',
       gate_text: 'Bitte gib deinen Namen ein, um deine persönliche Einladung zu öffnen.',
@@ -181,7 +125,7 @@ window.HOCHZEIT = {
       btn_kalender: 'In den Kalender',
       nav_location: 'Location', nav_geschichte: 'Unsere Geschichte', nav_zeitplan: 'Zeitplan',
       nav_unterkunft: 'Unterkünfte', nav_fragen: 'FAQs', nav_antwort: 'Zusage',
-      location_titel: 'Wo wir uns sehen',
+      location_titel: 'Unsere Location',
       btn_route: 'Route planen',
       geschichte_titel: 'Unsere Geschichte',
       geschichte_text: 'Kennengelernt haben wir uns schon 2022 – damals war von mehr zwischen uns aber noch keine Rede. 2023 stellte sich heraus, dass einer von uns schon Gefühle hatte, und 2026 wurde aus diesen Gefühlen mehr als nur Freundschaft.',
@@ -223,15 +167,12 @@ window.HOCHZEIT = {
     },
 
     ru: {
-      anrufen: 'Позвонить',
-      wort_titel: 'Несколько слов напоследок',
-      wort_text: 'В Колоссянам 3:14 говорится, что любовь — это совершенные узы единства. Этими узами мы хотим поделиться в наш день со всеми, кто нам дорог, — с нашей семьёй и друзьями. Спасибо, что вы есть в нашей жизни. До скорой встречи!',
       kalender_titel: 'Наш день', uhr: '', weiter: 'Листайте',
       save_the_date: 'Save the Date',
       dresscode_titel: 'Дресс-код', nav_dresscode: 'Дресс-код', menue: 'Меню',
       farbe_tippen: 'Нажмите на ткань',
       datum: 'Пятница, 21 мая 2027',
-      ort_kurz: 'Аален · Ремсхальден',
+      ort_kurz: 'MILO Eventlocation · Ремсхальден',
       gate_willkommen: 'Добро пожаловать',
       gate_titel: 'Мы женимся',
       gate_text: 'Пожалуйста, введите своё имя, чтобы открыть личное приглашение.',
@@ -246,7 +187,7 @@ window.HOCHZEIT = {
       btn_kalender: 'В календарь',
       nav_location: 'Место', nav_geschichte: 'Наша история', nav_zeitplan: 'Программа',
       nav_unterkunft: 'Где остановиться', nav_fragen: 'Вопросы', nav_antwort: 'Ответ',
-      location_titel: 'Где мы встретимся',
+      location_titel: 'Место проведения',
       btn_route: 'Построить маршрут',
       geschichte_titel: 'Наша история',
       geschichte_text: 'Мы познакомились ещё в далёком 2022 году, но тогда о чём-то между нами даже речи не шло. В 2023 году оказалось, что у кого-то из нас уже есть чувства, а в 2026 году эти чувства переросли во что-то большее, чем просто дружба.',
@@ -288,15 +229,12 @@ window.HOCHZEIT = {
     },
 
     uk: {
-      anrufen: 'Подзвонити',
-      wort_titel: 'Кілька слів наостанок',
-      wort_text: 'У Колосян 3:14 сказано, що любов — це досконалий зв’язок єдності. Цим зв’язком ми хочемо поділитися в наш день з усіма, хто нам дорогий, — з нашою родиною та друзями. Дякуємо, що ви є в нашому житті. До зустрічі!',
       kalender_titel: 'Наш день', uhr: '', weiter: 'Гортайте',
       save_the_date: 'Save the Date',
       dresscode_titel: 'Дрес-код', nav_dresscode: 'Дрес-код', menue: 'Меню',
       farbe_tippen: 'Натисніть на тканину',
       datum: 'Пʼятниця, 21 травня 2027',
-      ort_kurz: 'Аален · Ремсгальден',
+      ort_kurz: 'MILO Eventlocation · Ремсгальден',
       gate_willkommen: 'Ласкаво просимо',
       gate_titel: 'Ми одружуємося',
       gate_text: 'Будь ласка, введіть своє імʼя, щоб відкрити особисте запрошення.',
@@ -311,7 +249,7 @@ window.HOCHZEIT = {
       btn_kalender: 'До календаря',
       nav_location: 'Місце', nav_geschichte: 'Наша історія', nav_zeitplan: 'Програма',
       nav_unterkunft: 'Де зупинитися', nav_fragen: 'Питання', nav_antwort: 'Відповідь',
-      location_titel: 'Де ми зустрінемося',
+      location_titel: 'Місце проведення',
       btn_route: 'Прокласти маршрут',
       geschichte_titel: 'Наша історія',
       geschichte_text: 'Ми познайомилися ще далекого 2022 року, але тоді про щось між нами навіть не йшлося. У 2023 році виявилося, що в когось із нас уже є почуття, а у 2026 році ці почуття переросли в щось більше, ніж просто дружба.',

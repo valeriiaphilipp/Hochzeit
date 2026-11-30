@@ -5,12 +5,12 @@ CALSCALE:GREGORIAN
 METHOD:PUBLISH
 BEGIN:VEVENT
 UID:hochzeit-valeriia-philipp-20270521@einladung
-DTSTAMP:20261130T090000Z
+DTSTAMP:20261128T160000Z
 DTSTART:20270521T100000Z
 DTEND:20270521T230000Z
 SUMMARY:Valeriia & Philipp 💍
-LOCATION:Königreichssaal Jehovas Zeugen\, Ulmer Str. 148\, 73431 Aalen
-DESCRIPTION:Trauung: Königreichssaal Jehovas Zeugen\, Ulmer Str. 148\, 73431 Aalen\nFeier: MILO Eventlocation\, Hölzlestraße 17\, 73630 Remshalden
+LOCATION:MILO Eventlocation\, Hölzlestraße 17\, 73630 Remshalden
+DESCRIPTION:Save the Date ♥
 BEGIN:VALARM
 TRIGGER:-P7D
 ACTION:DISPLAY
