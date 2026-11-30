@@ -1,0 +1,432 @@
+/**
+ * Hochzeits-Einladung – Backend (Google Apps Script)
+ * ---------------------------------------------------
+ * Drei Tabellenblätter:
+ *   „Gäste“      – für euch: Name, Personen eingeladen, Sprache.
+ *                  Antwort und „Kommen“ erscheinen automatisch.
+ *   „Programm“   – für die Webseite: Namen kommen automatisch aus „Gäste“,
+ *                  dazu Schreibweisen, Begrüßungen und die Antworten.
+ *   „Übersicht“  – Zahlen auf einen Blick.
+ *
+ * Die Tabelle bleibt privat – Gäste sehen nie die Liste, nur ihre eigenen Angaben.
+ */
+
+/***** ✏️ EINSTELLUNGEN – hier dürft ihr anpassen *****/
+
+// Menü-Auswahl. Leere Liste [] = keine Menüabfrage.
+// Mögliche Namen (werden übersetzt): 'Fleisch', 'Fisch', 'Vegetarisch', 'Vegan'
+const MEALS = [];
+
+// Bei jeder Zu-/Absage eine E-Mail an euch schicken?
+const NOTIFY_BY_EMAIL = true;
+
+// Antwortfrist 'JJJJ-MM-TT'. Danach keine Änderungen mehr. Leer = keine Frist.
+const RSVP_DEADLINE = '';
+
+/******************************************************/
+
+const SHEET_GUESTS = 'Gäste';
+const SHEET_PROG = 'Programm';
+const SHEET_SUMMARY = 'Übersicht';
+
+const G = { name: 'Name', seats: 'Personen eingeladen', lang: 'Sprache', answer: 'Antwort', coming: 'Kommen' };
+const P = {
+  name: 'Name', aliases: 'Weitere Schreibweisen',
+  greeting: 'Begrüßung', greeting_ru: 'Begrüßung RU', greeting_uk: 'Begrüßung UK',
+  status: 'Status', persons: 'Personen',
+  allergies: 'Allergien / Hinweise', message: 'Nachricht', answered: 'Geantwortet am',
+};
+
+const G_HEAD = [G.name, G.seats, G.lang, G.answer, G.coming];
+function pHead_() {
+  return [P.name, P.aliases, P.greeting, P.greeting_ru, P.greeting_uk, P.status, P.persons]
+    .concat(MEALS, [P.allergies, P.message, P.answered]);
+}
+
+/* =====================================================================
+   EINMAL AUSFÜHREN: richtet alles ein. Eine Tabelle im alten Aufbau
+   (alles in einem Blatt) wird automatisch übernommen; das alte Blatt
+   bleibt als „Gäste (alt)“ zur Sicherheit erhalten.
+   ===================================================================== */
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const PH = pHead_();
+
+  let gs = ss.getSheetByName(SHEET_GUESTS);
+  let migrate = null;
+  if (gs && String(gs.getRange(1, 1, 1, gs.getLastColumn() || 1).getValues()[0]).indexOf('Weitere Schreibweisen') >= 0) {
+    migrate = gs.getDataRange().getValues();
+    gs.setName('Gäste (alt)');
+    gs = null;
+  }
+
+  // --- Blatt „Gäste“ ---
+  if (!gs) gs = ss.insertSheet(SHEET_GUESTS, 0);
+  if (gs.getLastRow() === 0) gs.getRange(1, 1, 1, G_HEAD.length).setValues([G_HEAD]);
+
+  // --- Blatt „Programm“ ---
+  let ps = ss.getSheetByName(SHEET_PROG);
+  if (!ps) ps = ss.insertSheet(SHEET_PROG, 1);
+  if (ps.getLastRow() === 0) ps.getRange(1, 1, 1, PH.length).setValues([PH]);
+
+  // --- Alte Daten übernehmen ---
+  if (migrate && migrate.length > 1) {
+    const h = {}; migrate[0].forEach((x, i) => h[String(x).trim()] = i);
+    const get = (r, name) => h[name] === undefined ? '' : r[h[name]];
+    const gRows = [], pRows = [];
+    migrate.slice(1).forEach(r => {
+      const name = String(get(r, 'Name')).trim();
+      if (!name) return;
+      let al = String(get(r, 'Weitere Schreibweisen')), g1 = get(r, 'Begrüßung'), g2 = get(r, 'Begrüßung RU'), g3 = get(r, 'Begrüßung UK');
+      // Einmalige Korrektur: Familie Feller war versehentlich als Stoll eingetragen
+      if (/Feller/.test(name)) {
+        const fix = s => String(s).replace(/Stoll/g, 'Feller').replace(/Штоль/g, 'Феллер');
+        al = fix(al); g1 = fix(g1); g2 = fix(g2); g3 = fix(g3);
+      }
+      gRows.push([name, get(r, 'Plätze'), get(r, 'Sprache')]);
+      pRows.push([name, al, g1, g2, g3, get(r, 'Status'), get(r, 'Personen')]
+        .concat(MEALS.map(m => get(r, m)), [get(r, 'Allergien / Hinweise'), get(r, 'Nachricht'), get(r, 'Geantwortet am')]));
+    });
+    if (gRows.length) gs.getRange(2, 1, gRows.length, 3).setValues(gRows);
+    if (pRows.length) ps.getRange(2, 1, pRows.length, PH.length).setValues(pRows);
+  }
+
+  formatGuests_(gs, ps);
+  formatProgram_(ps);
+  syncProgramm_();
+  buildSummary_(ss);
+  ss.setActiveSheet(gs);
+  ss.toast(migrate ? 'Fertig – alte Tabelle übernommen ✔' : 'Fertig eingerichtet ✔', 'Hochzeit', 6);
+}
+
+function formatGuests_(gs, ps) {
+  gs.setFrozenRows(1);
+  gs.getRange(1, 1, 1, G_HEAD.length).setFontWeight('bold').setBackground('#efe9dd');
+  gs.setColumnWidth(1, 320); gs.setColumnWidth(2, 150); gs.setColumnWidth(3, 90); gs.setColumnWidth(4, 110); gs.setColumnWidth(5, 90);
+  const rows = gs.getMaxRows() - 1;
+  gs.getRange(2, 3, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['de', 'ru', 'uk'], true).build());
+
+  // Antwort & Kommen kommen automatisch aus „Programm“ (nicht von Hand ausfüllen)
+  const PH = pHead_(), L = n => colLetter_(PH.indexOf(n) + 1);
+  const p = `'${SHEET_PROG}'!`, rng = `${p}$A$2:$${L(P.answered)}`;
+  const st = `VLOOKUP(A2:A,${rng},${PH.indexOf(P.status) + 1},0)`;
+  const pe = `VLOOKUP(A2:A,${rng},${PH.indexOf(P.persons) + 1},0)`;
+  gs.getRange('D2').setFormula(fx_(`=ARRAYFORMULA(IF(A2:A="","",IFERROR(IF(${st}="","offen",${st}),"offen")))`));
+  gs.getRange('E2').setFormula(fx_(`=ARRAYFORMULA(IF(A2:A="","",IFERROR(IF(${st}="Zusage",${pe},IF(${st}="Absage",0,"")),"")))`));
+  gs.getRange(1, 4, gs.getMaxRows(), 2).setBackground('#f6f3ee').setFontColor('#555555');
+  gs.getRange(1, 4, 1, 2).setBackground('#efe9dd').setFontColor('#000000');
+  gs.getRange('D1').setNote('Wird automatisch ausgefüllt – bitte nicht von Hand ändern.');
+  gs.getRange('E1').setNote('Wie viele Personen kommen (automatisch).');
+
+  // Summen immer sichtbar rechts neben der Liste
+  const sums = [
+    ['Gesamt eingeladen (Personen)', '=SUM(B2:B)'],
+    ['Gesamt kommen (Personen)', '=SUM(E2:E)'],
+    ['Einladungen mit Zusage', '=COUNTIF(D2:D,"Zusage")'],
+    ['Einladungen mit Absage', '=COUNTIF(D2:D,"Absage")'],
+    ['Einladungen noch offen', '=COUNTIF(D2:D,"offen")'],
+  ];
+  sums.forEach((r, i) => { gs.getRange(i + 1, 7).setValue(r[0]); gs.getRange(i + 1, 8).setFormula(fx_(r[1])); });
+  gs.getRange(1, 7, sums.length, 2).setBackground('#f3ece2').setFontWeight('bold');
+  gs.getRange(1, 8, sums.length, 1).setFontSize(13).setHorizontalAlignment('center');
+  gs.getRange(2, 7, 1, 2).setBackground('#dcebd3');
+  gs.setColumnWidth(7, 210); gs.setColumnWidth(8, 70);
+
+  const ans = gs.getRange(2, 4, rows, 1);
+  gs.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Zusage').setBackground('#dcebd3').setRanges([ans]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Absage').setBackground('#f3d9d3').setRanges([ans]).build(),
+  ]);
+}
+
+function formatProgram_(ps) {
+  const PH = pHead_();
+  ps.setFrozenRows(1);
+  ps.getRange(1, 1, 1, PH.length).setFontWeight('bold').setBackground('#efe9dd');
+  ps.setColumnWidth(1, 300); ps.setColumnWidth(2, 380); [3, 4, 5].forEach(c => ps.setColumnWidth(c, 220));
+  ps.getRange('A1').setNote('Namen kommen automatisch aus dem Blatt „Gäste“. Grau = steht nicht mehr in der Gästeliste.');
+  const stCol = PH.indexOf(P.status) + 1;
+  ps.getRange(2, stCol, ps.getMaxRows() - 1, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['Zusage', 'Absage'], true).setAllowInvalid(false).build());
+}
+
+/** Repariert nur die Formeln in „Gäste“ und „Übersicht“ – Daten und Antworten bleiben erhalten. */
+function formelnReparieren() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  formatGuests_(ss.getSheetByName(SHEET_GUESTS), ss.getSheetByName(SHEET_PROG));
+  buildSummary_(ss);
+  ss.toast('Formeln repariert ✔', 'Hochzeit', 5);
+}
+
+/** Übernimmt neue Namen aus „Gäste“ nach „Programm“ und markiert entfernte grau. */
+function syncProgramm_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const gs = ss.getSheetByName(SHEET_GUESTS), ps = ss.getSheetByName(SHEET_PROG);
+  if (!gs || !ps) return;
+  const gNames = gs.getRange(2, 1, Math.max(gs.getLastRow() - 1, 1), 1).getValues().map(r => String(r[0]).trim()).filter(Boolean);
+  const pLast = ps.getLastRow();
+  const pNames = pLast > 1 ? ps.getRange(2, 1, pLast - 1, 1).getValues().map(r => String(r[0]).trim()) : [];
+  const missing = gNames.filter(n => pNames.indexOf(n) < 0);
+  if (missing.length) ps.getRange(pLast + 1, 1, missing.length, 1).setValues(missing.map(n => [n]));
+  const all = pNames.concat(missing), w = pHead_().length;
+  if (all.length) ps.getRange(2, 1, all.length, w).setFontColors(
+    all.map(n => new Array(w).fill(n && gNames.indexOf(n) < 0 ? '#aaaaaa' : '#000000')));
+}
+
+/** Läuft automatisch, wenn im Blatt „Gäste“ ein Name geändert wird. */
+function onEdit(e) {
+  try {
+    if (e && e.range && e.range.getSheet().getName() === SHEET_GUESTS && e.range.getColumn() === 1) syncProgramm_();
+  } catch (err) { console.warn(err); }
+}
+
+function buildSummary_(ss) {
+  let sum = ss.getSheetByName(SHEET_SUMMARY) || ss.insertSheet(SHEET_SUMMARY);
+  sum.clear();
+  const g = `'${SHEET_GUESTS}'!`, p = `'${SHEET_PROG}'!`, PH = pHead_();
+  const L = n => colLetter_(PH.indexOf(n) + 1);
+  const pst = `${p}${L(P.status)}2:${L(P.status)}`;
+  const rows = [
+    ['Einladungen gesamt', `=COUNTA(${g}A2:A)`],
+    ['Personen eingeladen', `=SUM(${g}B2:B)`],
+    ['Zusagen (Einladungen)', `=COUNTIF(${g}D2:D,"Zusage")`],
+    ['Kommende Personen', `=SUM(${g}E2:E)`],
+    ['Absagen (Einladungen)', `=COUNTIF(${g}D2:D,"Absage")`],
+    ['Noch keine Antwort', `=COUNTIF(${g}D2:D,"offen")`],
+  ];
+  if (MEALS.length) {
+    rows.push(['', '']); rows.push(['Essen (nur Zusagen)', '']);
+    MEALS.forEach(m => rows.push([m, `=SUMIF(${pst},"Zusage",${p}${L(m)}2:${L(m)})`]));
+  }
+  rows.forEach((r, i) => { sum.getRange(i + 1, 1).setValue(r[0]); if (r[1]) sum.getRange(i + 1, 2).setFormula(fx_(r[1])); });
+  sum.getRange(1, 1, rows.length, 1).setFontWeight('bold');
+  sum.setColumnWidth(1, 210);
+  sum.getRange('D1').setValue('Noch offen:').setFontWeight('bold');
+  sum.getRange('D2').setFormula(fx_(`=IFERROR(FILTER(${g}A2:A,${g}D2:D="offen"),"– alle haben geantwortet 🎉")`));
+  sum.setColumnWidth(4, 320);
+}
+
+/* ---------------- Web-App-Schnittstelle ---------------- */
+
+function doGet() { return json_({ ok: true, info: 'Hochzeits-API läuft ✔' }); }
+
+function doPost(e) {
+  try {
+    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (req.action === 'login') return json_(login_(req.name));
+    if (req.action === 'rsvp') return json_(rsvp_(req));
+    return json_({ ok: false, error: 'invalid' });
+  } catch (err) {
+    console.error(err);
+    return json_({ ok: false, error: 'server' });
+  }
+}
+
+function login_(input) {
+  const g = findGuest_(input);
+  if (!g) return { ok: false, error: 'not_found' };
+  return { ok: true, meals: MEALS, deadlinePassed: deadlinePassed_(), guest: publicGuest_(g) };
+}
+
+function rsvp_(req) {
+  if (deadlinePassed_()) return { ok: false, error: 'deadline' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  let g, status, persons = 0;
+  const meals = {};
+  try {
+    g = findGuest_(req.name);
+    if (!g) return { ok: false, error: 'not_found' };
+    status = req.status === 'Zusage' ? 'Zusage' : req.status === 'Absage' ? 'Absage' : null;
+    if (!status) return { ok: false, error: 'invalid' };
+    MEALS.forEach(m => meals[m] = 0);
+    if (status === 'Zusage') {
+      persons = parseInt(req.persons, 10);
+      if (!(persons >= 1 && persons <= g.seats)) return { ok: false, error: 'invalid' };
+      let total = 0;
+      MEALS.forEach(m => { const v = Math.max(0, parseInt((req.meals || {})[m], 10) || 0); meals[m] = v; total += v; });
+      if (MEALS.length && total !== persons) return { ok: false, error: 'invalid' };
+    }
+    const set = (col, val) => { if (g.idx[col] !== undefined) g.sh.getRange(g.rowNumber, g.idx[col] + 1).setValue(val); };
+    set(P.status, status);
+    set(P.persons, status === 'Zusage' ? persons : 0);
+    MEALS.forEach(m => set(m, status === 'Zusage' ? meals[m] : ''));
+    set(P.allergies, clean_(req.allergies));
+    set(P.message, clean_(req.message));
+    set(P.answered, new Date());
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+
+  if (NOTIFY_BY_EMAIL) {
+    try {
+      const mealText = MEALS.filter(m => meals[m]).map(m => `${meals[m]}× ${m}`).join(', ');
+      const body = [
+        `${g.name} hat geantwortet: ${status}`,
+        status === 'Zusage' ? `Personen: ${persons} von ${g.seats}${mealText ? ' (' + mealText + ')' : ''}` : '',
+        req.allergies ? `Allergien/Hinweise: ${req.allergies}` : '',
+        req.message ? `Nachricht: ${req.message}` : '',
+        '', `Zur Tabelle: ${SpreadsheetApp.getActiveSpreadsheet().getUrl()}`,
+      ].filter(Boolean).join('\n');
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `${status === 'Zusage' ? '🥂' : '💌'} ${g.name}: ${status}`, body);
+    } catch (err) { console.warn('Mail fehlgeschlagen', err); }
+  }
+  return { ok: true };
+}
+
+/* ---------------- Hilfsfunktionen ---------------- */
+
+/** Sucht den Gast: Name/Schreibweisen aus „Programm“, Plätze & Sprache aus „Gäste“. */
+function findGuest_(input) {
+  const key = key_(input);
+  if (key.length < 2) return null;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const gs = ss.getSheetByName(SHEET_GUESTS), ps = ss.getSheetByName(SHEET_PROG);
+  if (!gs || !ps) return null;
+  syncProgramm_();
+
+  const gData = gs.getDataRange().getValues(), gi = {};
+  gData[0].forEach((h, i) => { const k = String(h).trim(); if (gi[k] === undefined) gi[k] = i; });
+  const guests = {};
+  gData.slice(1).forEach(r => {
+    const n = String(r[gi[G.name]] || '').trim();
+    if (n) guests[n] = { seats: Math.max(1, parseInt(r[gi[G.seats]], 10) || 1), lang: String(r[gi[G.lang]] || '').trim().toLowerCase() };
+  });
+
+  const data = ps.getDataRange().getValues(), idx = {};
+  data[0].forEach((h, i) => { const k = String(h).trim(); if (idx[k] === undefined) idx[k] = i; });
+  for (let r = 1; r < data.length; r++) {
+    const row = data[r], name = String(row[idx[P.name]] || '').trim();
+    if (!name || !guests[name]) continue;
+    const names = [name].concat(String(row[idx[P.aliases]] || '').split(/[,;]/));
+    if (names.some(n => String(n || '').trim() && key_(n) === key)) {
+      return { sh: ps, rowNumber: r + 1, row, idx, name, seats: guests[name].seats, lang: guests[name].lang };
+    }
+  }
+  return null;
+}
+
+function publicGuest_(g) {
+  const v = col => g.idx[col] !== undefined ? g.row[g.idx[col]] : '';
+  const meals = {};
+  MEALS.forEach(m => meals[m] = Number(v(m)) || 0);
+  return {
+    name: g.name,
+    greeting: String(v(P.greeting) || v(P.greeting_ru) || v(P.greeting_uk) || g.name),
+    greetings: { de: String(v(P.greeting) || ''), ru: String(v(P.greeting_ru) || ''), uk: String(v(P.greeting_uk) || '') },
+    lang: g.lang,
+    seats: g.seats,
+    status: String(v(P.status) || ''),
+    persons: Number(v(P.persons)) || 0,
+    meals,
+    allergies: String(v(P.allergies) || ''),
+    message: String(v(P.message) || ''),
+  };
+}
+
+/** Macht Namen vergleichbar: Groß/klein, Umlaute, Akzente, Reihenfolge egal. Kyrillisch wird unterstützt. */
+function key_(s) {
+  return String(s || '').normalize('NFC').toLowerCase()
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+    .split(' ').filter(Boolean).sort().join(' ');
+}
+
+/** Begrenzt Länge und verhindert, dass Eingaben als Formel interpretiert werden. */
+function clean_(s) {
+  let t = String(s || '').trim().slice(0, 1000);
+  if (/^[=+\-@]/.test(t)) t = "'" + t;
+  return t;
+}
+
+function deadlinePassed_() {
+  if (!RSVP_DEADLINE) return false;
+  return new Date() > new Date(RSVP_DEADLINE + 'T23:59:59');
+}
+
+/** Formeln an die Tabellen-Einstellung anpassen (deutsche Tabellen brauchen ; statt ,). */
+function fx_(formula) {
+  const loc = String(SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetLocale() || 'en');
+  const useSemicolon = !/^(en|ja|zh|ko|th|he|iw|hi)/i.test(loc);
+  if (!useSemicolon) return formula;
+  // nur Kommas außerhalb von Anführungszeichen ersetzen
+  let out = '', q = false;
+  for (const ch of formula) { if (ch === '"') q = !q; out += (!q && ch === ',') ? ';' : ch; }
+  return out;
+}
+
+function colLetter_(n) {
+  let s = '';
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* =====================================================================
+   EINMAL AUSFÜHREN, falls die Tabelle durcheinander ist:
+   baut „Gäste“ und „Programm“ komplett neu mit eurer Gästeliste auf.
+   ACHTUNG: Vorhandene Antworten in „Programm“ werden dabei gelöscht –
+   nur benutzen, solange noch keine Gäste geantwortet haben.
+   ===================================================================== */
+function gaesteNeuEinspielen() {
+  const LISTE = [
+  ["Mascha Zarichna, Volodimir Zarichnyi", "Mascha Zarichna, Volodimir Zarichnyi, Masha Zarichna, Mascha Zaritschna, Volodymyr Zarichnyi, Wolodimir Zaritschnyj, Маша Зарічна, Володимир Зарічний, Маша Заричная, Владимир Заричный", "Liebe Mascha, lieber Volodimir", "Дорогие Маша и Володимир", "Дорогі Машо та Володимире", "uk", 2],
+  ["Ira Geratschenko", "Ira Geratschenko, Irina Geratschenko, Ira Gerashchenko, Іра Геращенко, Ірина Геращенко, Ира Геращенко, Ирина Геращенко", "Liebe Ira", "Дорогая Ира", "Дорога Іро", "uk", 1],
+  ["Tanja Zarichna, Sascha Zarichnyi", "Tanja Zarichna, Sascha Zarichnyi, Tanya Zarichna, Tatjana Zarichna, Sasha Zarichnyi, Alexander Zarichnyi, Таня Зарічна, Саша Зарічний, Таня Заричная, Саша Заричный", "Liebe Tanja, lieber Sascha", "Дорогие Таня и Саша", "Дорогі Таню та Сашо", "uk", 2],
+  ["Valdyk, Natascha, Edik, Danik Geratschenko", "Valdyk Geratschenko, Vladik Geratschenko, Natascha Geratschenko, Natasha Geratschenko, Edik Geratschenko, Danik Geratschenko, Вальдик Геращенко, Владик Геращенко, Наташа Геращенко, Эдик Геращенко, Едік Геращенко, Даник Геращенко, Данік Геращенко", "Liebe Familie Geratschenko", "Дорогая семья Геращенко", "Дорога родино Геращенко", "uk", 4],
+  ["Stas Geratschenko", "Stas Geratschenko, Stanislaw Geratschenko, Stanislav Geratschenko, Стас Геращенко, Станислав Геращенко, Станіслав Геращенко", "Lieber Stas", "Дорогой Стас", "Дорогий Стасе", "uk", 1],
+  ["Natascha, Andrej Zykun", "Natascha Zykun, Natasha Zykun, Andrej Zykun, Andrei Zykun, Andriy Zykun, Наташа Цикун, Андрей Цикун, Андрій Цикун", "Liebe Natascha, lieber Andrej", "Дорогие Наташа и Андрей", "Дорогі Наташо та Андрію", "uk", 2],
+  ["Galina, Sascha, Ivan Politschuk", "Galina Politschuk, Halyna Politschuk, Sascha Politschuk, Ivan Politschuk, Iwan Politschuk, Галина Поліщук, Саша Поліщук, Іван Поліщук, Галина Полищук, Саша Полищук, Иван Полищук, Галина Поличук, Иван Поличук", "Liebe Familie Politschuk", "Дорогая семья Полищук", "Дорога родино Поліщук", "uk", 3],
+  ["Sergej, Natascha, Danil, Martin Berbeka", "Sergej Berbeka, Sergei Berbeka, Natascha Berbeka, Natasha Berbeka, Danil Berbeka, Martin Berbeka, Сергей Бербека, Сергій Бербека, Наташа Бербека, Данил Бербека, Мартин Бербека", "Liebe Familie Berbeka", "Дорогая семья Бербека", "Дорога родино Бербека", "uk", 4],
+  ["Tanja, Vova Kishta", "Tanja Kishta, Tanya Kishta, Vova Kishta, Wowa Kishta, Таня Кишта, Вова Кишта", "Liebe Tanja, lieber Vova", "Дорогие Таня и Вова", "Дорогі Таню та Вово", "uk", 2],
+  ["Vanya Gritschuk", "Vanya Gritschuk, Wanja Gritschuk, Vanja Gritschuk, Ivan Gritschuk, Ваня Грищук, Иван Грищук, Іван Грищук, Ваня Гричук", "Lieber Vanya", "Дорогой Ваня", "Дорогий Ваню", "uk", 1],
+  ["Inna, Igor, Florian, Jannes Stoll", "Inna Stoll, Igor Stoll, Florian Stoll, Jannes Stoll, Инна Штоль, Игорь Штоль, Інна Штоль, Ігор Штоль", "Liebe Inna, lieber Igor, lieber Florian, lieber Jannes", "Дорогие Инна, Игорь, Флориан и Яннес", "Дорогі Інно, Ігорю, Флоріане та Яннесе", "ru", 4],
+  ["Sina, Wasja Lambin", "Sina Lambin, Zina Lambin, Wasja Lambin, Vasja Lambin, Vasya Lambin, Зина Ламбин, Вася Ламбин, Зіна Ламбін, Вася Ламбін", "Liebe Sina, lieber Wasja", "Дорогие Зина и Вася", "Дорогі Зіно та Васю", "ru", 2],
+  ["Irma, Harri Stoll", "Irma Stoll, Harri Stoll, Ирма Штоль, Гарри Штоль, Ірма Штоль", "Liebe Irma, lieber Harri", "Дорогие Ирма и Гарри", "Дорогі Ірмо та Гаррі", "ru", 2],
+  ["Natascha, Andy, Adrian, Siena Stif", "Natascha Stif, Natasha Stif, Andy Stif, Andreas Stif, Adrian Stif, Siena Stif, Наташа Штиф, Энди Штиф, Адриан Штиф, Сиена Штиф", "Liebe Familie Stif", "Дорогая семья Штиф", "Дорога родино Штиф", "ru", 4],
+  ["Lilli, Taras, Selina Karachurin", "Lilli Karachurin, Lili Karachurin, Taras Karachurin, Selina Karachurin, Лили Карачурин, Тарас Карачурин, Селина Карачурин, Лілі Карачурін, Тарас Карачурін", "Liebe Familie Karachurin", "Дорогая семья Карачурин", "Дорога родино Карачурін", "ru", 3],
+  ["Rudi, Lena, Kathrin, Christian, Harry Feller", "Rudi Feller, Rudolf Feller, Lena Feller, Kathrin Feller, Katrin Feller, Christian Feller, Harry Feller, Руди Феллер, Лена Феллер, Катрин Феллер, Кристиан Феллер", "Liebe Familie Feller", "Дорогая семья Феллер", "Дорога родино Феллер", "de", 5],
+  ["Mischa, Lilja Dadabaew", "Mischa Dadabaew, Mischa Dadabaev, Lilja Dadabaew, Lilja Dadabaewa, Миша Дадабаев, Лиля Дадабаева, Міша Дадабаєв, Ліля Дадабаєва", "Lieber Mischa, liebe Lilja", "Дорогие Миша и Лиля", "Дорогі Мішо та Лілю", "ru", 2],
+  ["Alischer, Julia, Leonie Wenzel", "Alischer Wenzel, Alisher Wenzel, Julia Wenzel, Leonie Wenzel, Алишер Венцель, Юлия Венцель, Леони Венцель, Юлія Венцель", "Liebe Familie Wenzel", "Дорогая семья Венцель", "Дорога родино Венцель", "de", 3],
+  ["Andy, Regina, Samuel, Amira Klassen", "Andy Klassen, Andreas Klassen, Regina Klassen, Samuel Klassen, Amira Klassen, Энди Классен, Регина Классен, Самуэль Классен, Амира Классен", "Liebe Familie Klassen", "Дорогая семья Классен", "Дорога родино Классен", "de", 4],
+  ["Leonid, Nelli Titke", "Leonid Titke, Nelli Titke, Nelly Titke, Леонид Титке, Нелли Титке, Леонід Тітке, Неллі Тітке", "Lieber Leonid, liebe Nelli", "Дорогие Леонид и Нелли", "Дорогі Леоніде та Неллі", "ru", 2],
+  ["Sara Dadabaew", "Sara Dadabaew, Sarah Dadabaew, Sara Dadabaewa, Сара Дадабаева, Сара Дадабаєва", "Liebe Sara", "Дорогая Сара", "Дорога Саро", "de", 1],
+  ["Laura Titke", "Laura Titke, Лаура Титке, Лаура Тітке", "Liebe Laura", "Дорогая Лаура", "Дорога Лауро", "de", 1],
+  ["Leana Titke", "Leana Titke, Leanna Titke, Леана Титке, Леана Тітке", "Liebe Leana", "Дорогая Леана", "Дорога Леано", "de", 1],
+  ["Elina, Christian (Nachname?)", "Elina, Christian, Элина, Кристиан, Еліна, Крістіан", "Liebe Elina, lieber Christian", "Дорогие Элина и Кристиан", "Дорогі Еліно та Крістіане", "de", 2],
+  ["Vlad, Alina, Daria, Jona Fischer", "Vlad Fischer, Alina Fischer, Daria Fischer, Darja Fischer, Jona Fischer, Влад Фишер, Алина Фишер, Дарья Фишер, Влад Фішер, Аліна Фішер, Дарія Фішер", "Liebe Familie Fischer", "Дорогая семья Фишер", "Дорога родино Фішер", "ru", 4],
+  ["Alex, Evelin Teobald", "Alex Teobald, Alexander Teobald, Evelin Teobald, Evelyn Teobald, Alex Theobald, Evelin Theobald, Алекс Теобальд, Эвелин Теобальд, Евелін Теобальд", "Lieber Alex, liebe Evelin", "Дорогие Алекс и Эвелин", "Дорогі Алексе та Евелін", "de", 2],
+  ["Vitaly Zapramiotiov", "Vitaly Zapramiotiov, Vitali Zapramiotiov, Witali Zapramiotiov, Виталий, Віталій", "Lieber Vitaly", "Дорогой Виталий", "Дорогий Віталію", "ru", 1],
+  ["Vadim Zapramiotiov", "Vadim Zapramiotiov, Wadim Zapramiotiov, Вадим", "Lieber Vadim", "Дорогой Вадим", "Дорогий Вадиме", "ru", 1],
+  ["Kevin Braun", "Kevin Braun, Кевин Браун, Кевін Браун", "Lieber Kevin", "Дорогой Кевин", "Дорогий Кевіне", "de", 1],
+  ["Ella, Emil, Aaron Schöner", "Ella Schöner, Emil Schöner, Aaron Schöner, Ella Schoener, Элла Шёнер, Эмиль Шёнер, Аарон Шёнер", "Liebe Familie Schöner", "Дорогая семья Шёнер", "Дорога родино Шенер", "de", 3],
+  ["Anna, Sascha Wiegel", "Anna Wiegel, Sascha Wiegel, Familie Wiegel, Анна Вигель, Саша Вигель, Анна Вігель, Саша Вігель", "Liebe Familie Wiegel", "Дорогая семья Вигель", "Дорога родино Вігель", "de", 2],
+  ["Mascha Chirva", "Mascha Chirva, Masha Chirva, Mascha Tschirwa, Маша Чирва", "Liebe Mascha", "Дорогая Маша", "Дорога Машо", "ru", 1],
+  ["Philipp Stoll, Valeria Zarichna", "Philipp Stoll, Valeria Zarichna, Valeriia Zarichna, Valerija Zarichna, Lera Zarichna, Lera Stoll, Valeria Stoll, Philip Stoll, Филипп Штоль, Філіп Штоль, Валерия Заричная, Лера Заричная, Валерія Зарічна, Лера Зарічна", "Liebe Lera, lieber Philipp", "Дорогие Лера и Филипп", "Дорогі Леро та Філіпе", "de", 2]
+  ];
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), PH = pHead_();
+  const gs = ss.getSheetByName(SHEET_GUESTS) || ss.insertSheet(SHEET_GUESTS, 0);
+  const ps = ss.getSheetByName(SHEET_PROG) || ss.insertSheet(SHEET_PROG, 1);
+  [gs, ps].forEach(sh => {
+    sh.clear();
+    sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations().clearNote();
+    sh.setConditionalFormatRules([]);
+  });
+  gs.getRange(1, 1, 1, G_HEAD.length).setValues([G_HEAD]);
+  gs.getRange(2, 1, LISTE.length, 3).setValues(LISTE.map(r => [r[0], r[6], r[5]]));
+  ps.getRange(1, 1, 1, PH.length).setValues([PH]);
+  ps.getRange(2, 1, LISTE.length, PH.length).setValues(LISTE.map(r =>
+    [r[0], r[1], r[2], r[3], r[4]].concat(new Array(PH.length - 5).fill(''))));
+  formatGuests_(gs, ps);
+  formatProgram_(ps);
+  syncProgramm_();
+  buildSummary_(ss);
+  ss.setActiveSheet(gs);
+  ss.toast(LISTE.length + ' Einladungen eingespielt ✔', 'Hochzeit', 6);
+}
